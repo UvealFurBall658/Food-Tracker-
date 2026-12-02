@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- iOS Home-Screen Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MacroPlate" />
+  <meta name="theme-color" content="#07090e" />
+  <title>Meal Counter — Whole-Food Meal Builder</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#07090e',
+            midnight: '#0d121d',
+            emeraldGlow: '#10b981',
+            amberGlow: '#f59e0b',
+            skyGlow: '#38bdf8',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(17, 23, 38, 0.62);
+      --glass-bg-elevated: rgba(24, 33, 52, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.09);
+      --glass-border-bright: rgba(255, 255, 255, 0.18);
+      --accent-protein: #10b981;
+      --accent-calories: #f59e0b;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #07090e;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 88% 14%, rgba(245, 158, 11, 0.11) 0%, transparent 40%),
+        radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.08) 0%, transparent 50%),
+        linear-gradient(180deg, #07090e 0%, #0b0f19 55%, #07090e 100%);
+      background-attachment: fixed;
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Liquid Glass Surfaces */
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 12px 32px -8px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.045);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-pill:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .glass-pill:active {
+      transform: scale(0.96);
+    }
+
+    /* Hide scrollbars on horizontal strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth horizontal touch & mouse scrolling for Quick Combos */
+    #combos-strip {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      scroll-behavior: smooth;
+    }
+
+    /* SVG Ring Animations */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Daily Plate Drop Zone Highlight */
+    .drop-zone-active {
+      border-color: rgba(16, 185, 129, 0.85) !important;
+      background: rgba(16, 185, 129, 0.11) !important;
+      box-shadow:
+        0 0 0 3px rgba(16, 185, 129, 0.24),
+        0 16px 40px -6px rgba(16, 185, 129, 0.35),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.16) !important;
+      transform: scale(1.01);
+    }
+
+    /* Smooth Item Entry & Tactile Feedback */
+    @keyframes slideInPlate {
+      0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .plate-item-enter {
+      animation: slideInPlate 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes tileTapPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(0.93); }
+      75% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    .tile-pop {
+      animation: tileTapPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Touch Drag Floating Ghost */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.06);
+      background: rgba(24, 34, 56, 0.9);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(16, 185, 129, 0.65);
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.65), 0 0 20px rgba(16, 185, 129, 0.3);
+      border-radius: 18px;
+      padding: 10px 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+
+    /* Toast Notification */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Compact Floating Icon Picker Popover */
+    #icon-picker-popover {
+      position: fixed;
+      z-index: 70;
+      width: min(290px, calc(100vw - 24px));
+      max-height: 270px;
+      display: none;
+      flex-direction: column;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Touch Drag Floating Ghost Element -->
+  <div id="drag-ghost">
+    <span id="drag-ghost-emoji" class="text-xl">🥗</span>
+    <div>
+      <div id="drag-ghost-name" class="leading-tight">Food Item</div>
+      <div id="drag-ghost-macros" class="text-[11px] font-mono text-emerald-400">0g P · 0 kcal</div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Feedback -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-4 pointer-events-none">
+    <div class="glass-card px-4 py-2.5 rounded-full flex items-center gap-2.5 border border-emerald-400/30 shadow-2xl">
+      <span id="toast-icon" class="text-base">✨</span>
+      <span id="toast-msg" class="text-xs sm:text-sm font-medium text-slate-100 whitespace-nowrap">Added to Daily Plate</span>
+    </div>
+  </div>
+
+  <!-- Compact Searchable Icon Picker Popover -->
+  <div id="icon-picker-popover" class="glass-card rounded-2xl p-2.5 border border-white/20 shadow-2xl space-y-2" role="dialog" aria-label="Choose an icon">
+    <div class="flex items-center gap-1.5">
+      <input
+        id="icon-search-input"
+        type="text"
+        placeholder="Search icon (e.g. egg, shake, berry)..."
+        oninput="renderIconPickerGrid()"
+        class="w-full min-h-[36px] px-2.5 rounded-xl bg-white/[0.07] border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
+      />
+      <button type="button" onclick="closeIconPicker()" aria-label="Close icon picker" class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] hover:bg-white/15 text-slate-300 text-xs font-bold flex items-center justify-center">
+        ✕
+      </button>
+    </div>
+    <div id="icon-picker-grid" class="grid grid-cols-6 gap-1 overflow-y-auto max-h-[185px] pr-0.5">
+      <!-- Populated dynamically via JS -->
+    </div>
+  </div>
+
+  <!-- Main Mobile-First Container -->
+  <div class="max-w-xl mx-auto px-4 pt-4 pb-24 space-y-4">
+
+    <!-- Top Header & Date Switcher -->
+    <header class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400/20 to-amber-400/20 border border-white/15 flex items-center justify-center shadow-inner">
+          <span class="text-xl">🥗</span>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Food Tracker</h1>
+          <p class="text-[11px] text-slate-400 font-medium">Whole-Food Builder</p>
+        </div>
+      </div>
+
+      <!-- Date Switcher Pill (Yesterday / Today) & Goals Button -->
+      <div class="flex items-center gap-2">
+        <div class="glass-card rounded-full p-1 flex items-center" role="group" aria-label="Date Switcher">
+          <button id="btn-yesterday" onclick="switchDate('yesterday')" class="min-h-[38px] px-3 rounded-full text-xs font-semibold transition-all text-slate-400 hover:text-white">
+            Yesterday
+          </button>
+          <button id="btn-today" onclick="switchDate('today')" class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-all bg-white/15 text-white shadow-sm">
+            Today
+          </button>
+        </div>
+
+        <button onclick="openGoalModal()" aria-label="Macro Goal Settings" class="glass-card min-w-[46px] min-h-[46px] rounded-2xl flex items-center justify-center text-slate-300 hover:text-white hover:border-white/25 active:scale-95 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 1) TOP MACRO HUD: Two Animated SVG Circular Progress Rings -->
+    <section class="glass-card rounded-3xl p-4 sm:p-5 relative overflow-hidden">
+      <div class="flex items-center justify-between mb-3">
+        <span id="hud-date-label" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Today's Intake</span>
+        <button onclick="openGoalModal()" class="text-xs font-medium text-emerald-400 hover:text-emerald-300 flex items-center gap-1 py-1 px-2 rounded-lg hover:bg-emerald-500/10 transition-colors">
+          <span>Edit Targets</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 sm:gap-4">
+        <!-- Protein Ring Card -->
+        <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col items-center text-center relative">
+          <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="proteinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#34d399" />
+                  <stop offset="100%" stop-color="#059669" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10" />
+              <circle id="protein-ring" class="progress-ring-circle" cx="60" cy="60" r="50" fill="none" stroke="url(#proteinGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Protein</span>
+              <span id="protein-current" class="font-mono text-xl sm:text-2xl font-bold text-white leading-tight">0g</span>
+              <span id="protein-target-label" class="font-mono text-[11px] text-slate-400">/ 140g</span>
+            </div>
+          </div>
+          <div class="mt-2 w-full pt-2 border-t border-white/[0.06]">
+            <span id="protein-remaining" class="font-mono text-xs font-medium text-emerald-300">140g left</span>
+          </div>
+        </div>
+
+        <!-- Calories Ring Card -->
+        <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col items-center text-center relative">
+          <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="calorieGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fbbf24" />
+                  <stop offset="100%" stop-color="#d97706" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10" />
+              <circle id="calorie-ring" class="progress-ring-circle" cx="60" cy="60" r="50" fill="none" stroke="url(#calorieGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Calories</span>
+              <span id="calorie-current" class="font-mono text-xl sm:text-2xl font-bold text-white leading-tight">0</span>
+              <span id="calorie-target-label" class="font-mono text-[11px] text-slate-400">/ 2100</span>
+            </div>
+          </div>
+          <div class="mt-2 w-full pt-2 border-t border-white/[0.06]">
+            <span id="calorie-remaining" class="font-mono text-xs font-medium text-amber-300">2100 kcal left</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2) QUICK COMBOS HORIZONTAL STRIP -->
+    <section class="space-y-2">
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-1.5">
+          <span class="text-sm">⚡</span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Quick Combos</h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="scrollCombos(-180)" aria-label="Scroll Quick Combos left" class="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-slate-300 hover:text-white active:scale-95 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" onclick="scrollCombos(180)" aria-label="Scroll Quick Combos right" class="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-slate-300 hover:text-white active:scale-95 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <button id="btn-save-combo" onclick="openSaveComboModal()" class="text-xs font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1 py-1.5 px-2.5 rounded-full bg-sky-500/10 border border-sky-400/20 active:scale-95 transition-all">
+            <span>+ Save Plate</span>
+          </button>
+          <button id="btn-create-combo" onclick="openCreateComboModal()" class="text-xs font-semibold text-emerald-300 hover:text-emerald-200 flex items-center gap-1 py-1.5 px-2.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 active:scale-95 transition-all">
+            <span>+ New Combo</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="combos-strip" class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1 pr-4">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- 3) INTERACTIVE 'DAILY PLATE' DROP ZONE CARD -->
+    <section id="daily-plate-zone" class="glass-card rounded-3xl p-4 sm:p-5 transition-all duration-200 border-2 border-white/10">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🍽️</span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white leading-tight">Daily Plate</h2>
+            <p class="text-[11px] text-slate-400">Tap or drag foods below to log</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="plate-count-badge" class="font-mono text-xs px-2.5 py-1 rounded-full bg-white/[0.06] text-slate-300 border border-white/10">0 items</span>
+          <button id="btn-clear-plate" onclick="clearPlate()" class="hidden min-h-[38px] px-3 rounded-xl text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 active:scale-95 transition-all">
+            Clear Plate
+          </button>
+        </div>
+      </div>
+
+      <!-- Plate Items Container -->
+      <div id="plate-items-list" class="space-y-2.5">
+        <!-- Empty State or Logged Food Cards -->
+      </div>
+    </section>
+
+    <!-- 4) WHOLE-FOOD PANTRY GRID -->
+    <section class="space-y-3 pt-1">
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-1.5">
+          <span class="text-sm">🧺</span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Food Pantry</h2>
+        </div>
+        <button onclick="openCustomFoodModal()" class="min-h-[40px] px-3.5 rounded-full text-xs font-semibold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 flex items-center gap-1.5 active:scale-95 transition-all">
+          <span class="text-sm leading-none">+</span>
+          <span>Add Custom Food</span>
+        </button>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button data-cat="All" onclick="setCategory('All')" class="cat-pill min-h-[42px] px-4 rounded-full text-xs font-semibold bg-white text-slate-950 shadow-sm transition-all whitespace-nowrap">
+          All Staples
+        </button>
+        <button data-cat="Protein" onclick="setCategory('Protein')" class="cat-pill min-h-[42px] px-4 rounded-full text-xs font-semibold glass-pill text-slate-300 whitespace-nowrap">
+          🥩 Protein
+        </button>
+        <button data-cat="Carbs" onclick="setCategory('Carbs')" class="cat-pill min-h-[42px] px-4 rounded-full text-xs font-semibold glass-pill text-slate-300 whitespace-nowrap">
+          🌾 Carbs
+        </button>
+        <button data-cat="Fats/Fruit" onclick="setCategory('Fats/Fruit')" class="cat-pill min-h-[42px] px-4 rounded-full text-xs font-semibold glass-pill text-slate-300 whitespace-nowrap">
+          🥑 Fats &amp; Fruit
+        </button>
+      </div>
+
+      <!-- Food Tiles Grid (2 cols on mobile, 3 cols on wider screens) -->
+      <div id="pantry-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODAL 1: GOAL SETTINGS MODAL -->
+  <div id="goal-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-4">
+    <div class="glass-card w-full max-w-md rounded-3xl p-5 sm:p-6 border border-white/15 space-y-5 animate-[slideInPlate_0.22s_ease-out]">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Daily Macro Targets</h3>
+          <p class="text-xs text-slate-400">Customize your daily protein and calorie goals</p>
+        </div>
+        <button onclick="closeModal('goal-modal')" class="min-w-[42px] min-h-[42px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">✕</button>
+      </div>
+
+      <form id="goal-form" onsubmit="saveGoals(event)" class="space-y-4">
+        <div>
+          <label for="input-protein-goal" class="block text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1.5">Daily Protein Target (g)</label>
+          <input id="input-protein-goal" type="number" min="20" max="500" step="1" required class="w-full min-h-[48px] px-4 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-mono text-base focus:outline-none focus:border-emerald-400" />
+        </div>
+
+        <div>
+          <label for="input-calorie-goal" class="block text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1.5">Daily Calorie Target (kcal)</label>
+          <input id="input-calorie-goal" type="number" min="800" max="8000" step="10" required class="w-full min-h-[48px] px-4 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-mono text-base focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button type="button" onclick="applyPresetGoal(140, 2100)" class="min-h-[42px] rounded-xl glass-pill text-xs font-medium text-slate-300">140g / 2100</button>
+          <button type="button" onclick="applyPresetGoal(165, 2400)" class="min-h-[42px] rounded-xl glass-pill text-xs font-medium text-slate-300">165g / 2400</button>
+          <button type="button" onclick="applyPresetGoal(185, 2750)" class="min-h-[42px] rounded-xl glass-pill text-xs font-medium text-slate-300">185g / 2750</button>
+        </div>
+
+        <button type="submit" class="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all">
+          Save Targets
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADD CUSTOM FOOD MODAL -->
+  <div id="custom-food-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-4">
+    <div class="glass-card w-full max-w-md rounded-3xl p-5 sm:p-6 border border-white/15 space-y-4 animate-[slideInPlate_0.22s_ease-out]">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Add Custom Whole Food</h3>
+          <p class="text-xs text-slate-400">Create a reusable staple tile for your pantry</p>
+        </div>
+        <button onclick="closeModal('custom-food-modal')" class="min-w-[42px] min-h-[42px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">✕</button>
+      </div>
+
+      <form id="custom-food-form" onsubmit="addCustomFood(event)" class="space-y-3.5">
+        <div class="grid grid-cols-4 gap-2.5">
+          <div>
+            <label for="cf-emoji" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Icon</label>
+            <input id="cf-emoji" type="text" maxlength="4" value="🥗" required class="w-full min-h-[48px] text-center text-xl rounded-2xl bg-white/[0.06] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div class="col-span-3">
+            <label for="cf-name" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Food Name</label>
+            <input id="cf-name" type="text" placeholder="e.g. Cottage Cheese" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="cf-serving" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Serving Size</label>
+            <input id="cf-serving" type="text" placeholder="e.g. 1 cup (226g)" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="cf-category" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Category</label>
+            <select id="cf-category" class="w-full min-h-[48px] px-3 rounded-2xl bg-[#151d2e] border border-white/15 text-white text-sm focus:outline-none focus:border-emerald-400">
+              <option value="Protein">Protein</option>
+              <option value="Carbs">Carbs</option>
+              <option value="Fats/Fruit">Fats/Fruit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="cf-protein" class="block text-[11px] font-semibold uppercase text-emerald-400 mb-1">Protein (g)</label>
+            <input id="cf-protein" type="number" min="0" max="200" step="0.5" placeholder="24" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="cf-calories" class="block text-[11px] font-semibold uppercase text-amber-400 mb-1">Calories (kcal)</label>
+            <input id="cf-calories" type="number" min="0" max="2500" step="1" placeholder="180" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all mt-1">
+          Add to Pantry
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: SAVE PLATE AS QUICK COMBO MODAL -->
+  <div id="save-combo-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-4">
+    <div class="glass-card w-full max-w-md rounded-3xl p-5 sm:p-6 border border-white/15 space-y-4 animate-[slideInPlate_0.22s_ease-out]">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Save Plate as Quick Combo</h3>
+          <p class="text-xs text-slate-400">One-tap log your current plate anytime</p>
+        </div>
+        <button onclick="closeModal('save-combo-modal')" class="min-w-[42px] min-h-[42px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">✕</button>
+      </div>
+
+      <form id="save-combo-form" onsubmit="savePlateAsCombo(event)" class="space-y-4">
+        <div class="grid grid-cols-4 gap-2.5">
+          <div>
+            <label for="combo-emoji" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Icon</label>
+            <input id="combo-emoji" type="text" maxlength="4" value="⚡" required class="w-full min-h-[48px] text-center text-xl rounded-2xl bg-white/[0.06] border border-white/15 text-white focus:outline-none focus:border-sky-400" />
+          </div>
+          <div class="col-span-3">
+            <label for="combo-name" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Combo Name</label>
+            <input id="combo-name" type="text" placeholder="e.g. Morning Fuel Bowl" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white text-sm focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+
+        <div id="combo-preview-summary" class="rounded-2xl bg-white/[0.04] border border-white/10 p-3 text-xs text-slate-300 space-y-1">
+          <!-- Preview injected via JS -->
+        </div>
+
+        <button type="submit" class="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/25 active:scale-[0.98] transition-all">
+          Save Quick Combo
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3B: CREATE CUSTOM QUICK COMBO FROM CHOSEN FOODS -->
+  <div id="create-combo-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-4">
+    <div class="glass-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-white/15 space-y-4 animate-[slideInPlate_0.22s_ease-out]">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">Build a Quick Combo</h3>
+          <p class="text-xs text-slate-400">Pick foods &amp; portions without changing your plate</p>
+        </div>
+        <button onclick="closeModal('create-combo-modal')" class="min-w-[42px] min-h-[42px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">✕</button>
+      </div>
+
+      <form id="create-combo-form" onsubmit="createCustomCombo(event)" class="space-y-3.5">
+        <div class="grid grid-cols-4 gap-2.5">
+          <div>
+            <label for="new-combo-emoji" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Icon</label>
+            <input id="new-combo-emoji" type="text" maxlength="4" value="🥤" required class="w-full min-h-[48px] text-center text-xl rounded-2xl bg-white/[0.06] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div class="col-span-3">
+            <label for="new-combo-name" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Combo Name</label>
+            <input id="new-combo-name" type="text" placeholder="e.g. Post-Lift Shake & Oats" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+
+        <!-- Selected Ingredients in New Combo -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Chosen Foods</span>
+            <span id="new-combo-totals" class="font-mono text-[11px] text-emerald-400 font-semibold">0g P · 0 kcal</span>
+          </div>
+          <div id="new-combo-selected-list" class="rounded-2xl bg-white/[0.03] border border-white/10 p-2.5 min-h-[60px] space-y-1.5">
+            <p class="text-xs text-slate-500 text-center py-2">Tap foods below to add them to this combo</p>
+          </div>
+        </div>
+
+        <!-- Pantry Picker to Choose Foods for Combo -->
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Tap to Add From Pantry</span>
+          <div id="new-combo-pantry-list" class="grid grid-cols-1 gap-1.5 max-h-[200px] overflow-y-auto pr-0.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <button type="submit" class="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all">
+          Create Quick Combo
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: CUSTOMIZE / ADD-IN TO SPECIFIC PLATE ITEM -->
+  <div id="addin-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-4">
+    <div class="glass-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-white/15 space-y-4 animate-[slideInPlate_0.22s_ease-out]">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="addin-target-emoji" class="text-2xl shrink-0">🥤</span>
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">Customize Item</span>
+            <h3 id="addin-target-title" class="text-base font-bold text-white truncate">Post-Workout Shake</h3>
+          </div>
+        </div>
+        <button onclick="closeModal('addin-modal')" class="min-w-[42px] min-h-[42px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 shrink-0">✕</button>
+      </div>
+
+      <!-- Current Add-ins List inside this item -->
+      <div id="addin-existing-section" class="hidden space-y-1.5">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Included Add-Ins</div>
+        <div id="addin-existing-list" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Mode Switcher Tabs: Custom Ingredient vs Pantry Quick-Pick -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
+        <button type="button" id="tab-addin-custom" onclick="switchAddinTab('custom')" class="min-h-[42px] rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 shadow-sm transition-all">
+          + Custom Ingredient
+        </button>
+        <button type="button" id="tab-addin-pantry" onclick="switchAddinTab('pantry')" class="min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition-all">
+          🧺 From Pantry
+        </button>
+      </div>
+
+      <!-- TAB A: Custom Ingredient Form -->
+      <form id="addin-custom-form" onsubmit="submitCustomAddin(event)" class="space-y-3.5">
+        <div>
+          <label for="addin-name" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Ingredient / Mix-In Name</label>
+          <input id="addin-name" type="text" placeholder="e.g. Whole Milk, Creatine + Honey, Chia Seeds" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="addin-protein" class="block text-[11px] font-semibold uppercase text-emerald-400 mb-1">Protein (g)</label>
+            <input id="addin-protein" type="number" min="0" max="200" step="0.5" placeholder="8" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="addin-calories" class="block text-[11px] font-semibold uppercase text-amber-400 mb-1">Calories (kcal)</label>
+            <input id="addin-calories" type="number" min="0" max="2500" step="1" placeholder="150" required class="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 min-h-[44px] px-3 rounded-2xl bg-white/[0.03] border border-white/10 cursor-pointer select-none">
+          <input id="addin-save-pantry" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+          <span class="text-xs text-slate-300">Also save to my <strong class="text-white">Whole-Food Pantry</strong> for later</span>
+        </label>
+
+        <button type="submit" class="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all">
+          Add to Item
+        </button>
+      </form>
+
+      <!-- TAB B: Quick-Pick From Pantry -->
+      <div id="addin-pantry-panel" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-slate-400">Tap any food to mix in:</span>
+          <div class="flex items-center gap-1 bg-white/[0.05] p-1 rounded-xl border border-white/10">
+            <button type="button" id="pantry-pick-mult-05" onclick="setAddinPantryMult(0.5)" class="min-h-[34px] px-2 rounded-lg font-mono text-xs font-semibold text-slate-300 hover:text-white transition-all">0.5x</button>
+            <button type="button" id="pantry-pick-mult-1" onclick="setAddinPantryMult(1)" class="min-h-[34px] px-2 rounded-lg font-mono text-xs font-bold bg-emerald-500 text-slate-950 transition-all">1x</button>
+            <button type="button" id="pantry-pick-mult-15" onclick="setAddinPantryMult(1.5)" class="min-h-[34px] px-2 rounded-lg font-mono text-xs font-semibold text-slate-300 hover:text-white transition-all">1.5x</button>
+            <button type="button" id="pantry-pick-mult-2" onclick="setAddinPantryMult(2)" class="min-h-[34px] px-2 rounded-lg font-mono text-xs font-semibold text-slate-300 hover:text-white transition-all">2x</button>
+          </div>
+        </div>
+
+        <div id="addin-pantry-list" class="grid grid-cols-1 gap-2 max-h-[260px] overflow-y-auto pr-0.5">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. DEFAULT DATA & LOCALSTORAGE KEYS
+     *************************************************************************/
+    const STORAGE_KEYS = {
+      TARGETS: 'macroplate_targets_v1',
+      CUSTOM_FOODS: 'macroplate_custom_foods_v1',
+      CUSTOM_COMBOS: 'macroplate_custom_combos_v1',
+      LOG_PREFIX: 'macroplate_log_' // + YYYY-MM-DD
+    };
+
+    const DEFAULT_TARGETS = {
+      protein: 140,
+      calories: 2100
+    };
+
+    const DEFAULT_FOODS = [
+      { id: 'greek-yogurt', name: 'Greek Yogurt', emoji: '🥣', serving: '1 cup (227g)', protein: 23, calories: 130, category: 'Protein' },
+      { id: 'whey-protein', name: 'Protein Shake', emoji: '🥤', serving: '1 scoop (32g)', protein: 25, calories: 120, category: 'Protein' },
+      { id: 'eggs', name: 'Whole Eggs', emoji: '🥚', serving: '3 large eggs', protein: 18, calories: 215, category: 'Protein' },
+      { id: 'salmon', name: 'Fish', emoji: '🐟', serving: '5 oz fillet', protein: 34, calories: 290, category: 'Protein' },
+      { id: 'rolled-oats', name: 'Oatmeal', emoji: '🌾', serving: '1/2 cup dry', protein: 5, calories: 150, category: 'Carbs' },
+      { id: 'sourdough', name: 'Bread', emoji: '🍞', serving: '2 slices', protein: 8, calories: 240, category: 'Carbs' },
+      { id: 'blueberries', name: 'Blueberries', emoji: '🫐', serving: '1 cup (148g)', protein: 1, calories: 85, category: 'Fats/Fruit' },
+      { id: 'banana', name: 'Banana', emoji: '🍌', serving: '1 medium', protein: 1.5, calories: 105, category: 'Fats/Fruit' },
+      { id: 'avocado', name: 'Avocado', emoji: '🥑', serving: '1/2 medium', protein: 1.5, calories: 120, category: 'Fats/Fruit' }
+    ];
+
+    const DEFAULT_COMBOS = [
+      {
+        id: 'combo-yogurt-bowl',
+        name: 'Power Yogurt Bowl',
+        emoji: '🥣',
+        items: [
+          { foodId: 'greek-yogurt', multiplier: 1 },
+          { foodId: 'blueberries', multiplier: 1 }
+        ]
+      },
+      {
+        id: 'combo-post-shake',
+        name: 'Post-Workout Shake',
+        emoji: '💪',
+        asSingleItem: true,
+        baseFoodId: 'whey-protein',
+        baseMultiplier: 1,
+        defaultAddIns: [
+          { foodId: 'rolled-oats', name: 'Oatmeal', emoji: '🌾', baseProtein: 5, baseCalories: 150, multiplier: 1, protein: 5, calories: 150 },
+          { foodId: 'banana', name: 'Banana', emoji: '🍌', baseProtein: 1.5, baseCalories: 105, multiplier: 1, protein: 1.5, calories: 105 }
+        ],
+        items: [
+          { foodId: 'whey-protein', multiplier: 1 },
+          { foodId: 'rolled-oats', multiplier: 1 },
+          { foodId: 'banana', multiplier: 1 }
+        ]
+      },
+      {
+        id: 'combo-egg-toast',
+        name: 'Classic Egg & Toast',
+        emoji: '🍳',
+        items: [
+          { foodId: 'eggs', multiplier: 1 },
+          { foodId: 'sourdough', multiplier: 1 }
+        ]
+      }
+    ];
+
+    /*************************************************************************
+     * 2. APPLICATION STATE & DATE UTILITIES
+     *************************************************************************/
+    let state = {
+      activeDateOffset: 0, // 0 = Today, -1 = Yesterday
+      activeCategory: 'All',
+      targets: { ...DEFAULT_TARGETS },
+      customFoods: [],
+      customCombos: [],
+      draftComboItems: [], // Array of { foodId, multiplier } when building a combo from scratch
+      plateItems: [], // Array of { uid, foodId, multiplier, customTitle?, customEmoji?, addIns?: [{ id, name, emoji, protein, calories }] }
+      activeAddinTargetUid: null,
+      addinPantryMultiplier: 1
+    };
+
+    function getDateKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function getAllFoods() {
+      return [...DEFAULT_FOODS, ...state.customFoods];
+    }
+
+    function getFoodById(id) {
+      return getAllFoods().find(f => f.id === id) || null;
+    }
+
+    function getAllCombos() {
+      return [...DEFAULT_COMBOS, ...state.customCombos];
+    }
+
+    /*************************************************************************
+     * 3. STORAGE PERSISTENCE
+     *************************************************************************/
+    function loadFromStorage() {
+      try {
+        const savedTargets = localStorage.getItem(STORAGE_KEYS.TARGETS);
+        if (savedTargets) state.targets = JSON.parse(savedTargets);
+
+        const savedCustomFoods = localStorage.getItem(STORAGE_KEYS.CUSTOM_FOODS);
+        if (savedCustomFoods) state.customFoods = JSON.parse(savedCustomFoods);
+
+        const savedCustomCombos = localStorage.getItem(STORAGE_KEYS.CUSTOM_COMBOS);
+        if (savedCustomCombos) state.customCombos = JSON.parse(savedCustomCombos);
+
+        loadPlateForActiveDate();
+      } catch (err) {
+        console.error('Error loading MacroPlate state:', err);
+      }
+    }
+
+    function loadPlateForActiveDate() {
+      const key = STORAGE_KEYS.LOG_PREFIX + getDateKey(state.activeDateOffset);
+      try {
+        const savedLog = localStorage.getItem(key);
+        const parsed = savedLog ? JSON.parse(savedLog) : [];
+        // Ensure backward compatibility with older saved items lacking addIns or base macro fields
+        state.plateItems = Array.isArray(parsed)
+          ? parsed.map(item => ({
+              ...item,
+              addIns: Array.isArray(item.addIns)
+                ? item.addIns.map(a => {
+                    const mult = Number(a.multiplier) || 1;
+                    const baseP = a.baseProtein !== undefined ? Number(a.baseProtein) : (Number(a.protein) || 0) / mult;
+                    const baseC = a.baseCalories !== undefined ? Number(a.baseCalories) : (Number(a.calories) || 0) / mult;
+                    const cleanName = String(a.name || '').replace(/Rolled Oats/gi, 'Oatmeal');
+                    return {
+                      ...a,
+                      name: cleanName,
+                      multiplier: mult,
+                      baseProtein: baseP,
+                      baseCalories: baseC,
+                      protein: Math.round(baseP * mult * 10) / 10,
+                      calories: Math.round(baseC * mult)
+                    };
+                  })
+                : []
+            }))
+          : [];
+      } catch (err) {
+        state.plateItems = [];
+      }
+    }
+
+    function savePlateForActiveDate() {
+      const key = STORAGE_KEYS.LOG_PREFIX + getDateKey(state.activeDateOffset);
+      try {
+        localStorage.setItem(key, JSON.stringify(state.plateItems));
+      } catch (err) {
+        console.error('Error saving plate:', err);
+      }
+    }
+
+    /*************************************************************************
+     * 4. CORE ACTIONS (DATE SWITCH, ADD/EDIT/REMOVE ITEMS, CATEGORIES)
+     *************************************************************************/
+    function switchDate(target) {
+      state.activeDateOffset = target === 'yesterday' ? -1 : 0;
+
+      const btnYesterday = document.getElementById('btn-yesterday');
+      const btnToday = document.getElementById('btn-today');
+      const hudLabel = document.getElementById('hud-date-label');
+
+      if (state.activeDateOffset === -1) {
+        btnYesterday.className = 'min-h-[38px] px-3 rounded-full text-xs font-semibold transition-all bg-white/15 text-white shadow-sm';
+        btnToday.className = 'min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-all text-slate-400 hover:text-white';
+        hudLabel.textContent = "Yesterday's Intake";
+      } else {
+        btnToday.className = 'min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-all bg-white/15 text-white shadow-sm';
+        btnYesterday.className = 'min-h-[38px] px-3 rounded-full text-xs font-semibold transition-all text-slate-400 hover:text-white';
+        hudLabel.textContent = "Today's Intake";
+      }
+
+      loadPlateForActiveDate();
+      renderAll();
+    }
+
+    function addFoodToPlate(foodId, multiplier = 1, silent = false, options = {}) {
+      const food = getFoodById(foodId);
+      if (!food) return;
+
+      const hasCustomMeta = Boolean(options.customTitle || (options.addIns && options.addIns.length > 0));
+
+      // Only merge into an existing row if neither existing nor new item has custom add-ins/title
+      const existing = !hasCustomMeta
+        ? state.plateItems.find(
+            item => item.foodId === foodId && !item.customTitle && (!item.addIns || item.addIns.length === 0)
+          )
+        : null;
+
+      if (existing) {
+        existing.multiplier = Math.round((existing.multiplier + multiplier) * 10) / 10;
+      } else {
+        const clonedAddIns = Array.isArray(options.addIns)
+          ? options.addIns.map(a => {
+              const mult = Number(a.multiplier) || 1;
+              const baseP = a.baseProtein !== undefined ? Number(a.baseProtein) : (Number(a.protein) || 0) / mult;
+              const baseC = a.baseCalories !== undefined ? Number(a.baseCalories) : (Number(a.calories) || 0) / mult;
+              return {
+                id: 'addin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                foodId: a.foodId || null,
+                name: a.name,
+                emoji: a.emoji || '✨',
+                multiplier: mult,
+                baseProtein: baseP,
+                baseCalories: baseC,
+                protein: Math.round(baseP * mult * 10) / 10,
+                calories: Math.round(baseC * mult)
+              };
+            })
+          : [];
+
+        state.plateItems.unshift({
+          uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          foodId,
+          multiplier,
+          customTitle: options.customTitle || null,
+          customEmoji: options.customEmoji || null,
+          addIns: clonedAddIns
+        });
+      }
+
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+
+      if (!silent) {
+        const label = options.customTitle || food.name;
+        const icon = options.customEmoji || food.emoji;
+        showToast(icon, `Added ${label} (${multiplier}x)`);
+      }
+    }
+
+    function applyCombo(comboId) {
+      const combo = getAllCombos().find(c => c.id === comboId);
+      if (!combo) return;
+
+      // Support single customizable combo items (like Post-Workout Shake with nested add-ins)
+      if (combo.asSingleItem && combo.baseFoodId) {
+        addFoodToPlate(combo.baseFoodId, combo.baseMultiplier || 1, true, {
+          customTitle: combo.name,
+          customEmoji: combo.emoji,
+          addIns: combo.defaultAddIns || []
+        });
+        showToast(combo.emoji, `Logged ${combo.name} — tap "+ Add-in" to customize`);
+        return;
+      }
+
+      combo.items.forEach(entry => {
+        addFoodToPlate(entry.foodId, entry.multiplier, true, {
+          customTitle: entry.customTitle || null,
+          customEmoji: entry.customEmoji || null,
+          addIns: entry.addIns || []
+        });
+      });
+
+      showToast(combo.emoji, `Logged ${combo.name}`);
+    }
+
+    function setItemMultiplier(uid, newMult) {
+      const item = state.plateItems.find(i => i.uid === uid);
+      if (!item) return;
+
+      if (newMult <= 0) {
+        removePlateItem(uid);
+        return;
+      }
+
+      item.multiplier = Math.round(newMult * 10) / 10;
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+    }
+
+    function removePlateItem(uid) {
+      state.plateItems = state.plateItems.filter(i => i.uid !== uid);
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+    }
+
+    function clearPlate() {
+      if (state.plateItems.length === 0) return;
+      state.plateItems = [];
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+      showToast('🧹', 'Daily Plate cleared');
+    }
+
+    function setCategory(cat) {
+      state.activeCategory = cat;
+      document.querySelectorAll('.cat-pill').forEach(btn => {
+        const isSelected = btn.getAttribute('data-cat') === cat;
+        if (isSelected) {
+          btn.className = 'cat-pill min-h-[42px] px-4 rounded-full text-xs font-semibold bg-white text-slate-950 shadow-sm transition-all whitespace-nowrap';
+        } else {
+          btn.className = 'cat-pill min-h-[42px] px-4 rounded-full text-xs font-semibold glass-pill text-slate-300 whitespace-nowrap';
+        }
+      });
+      renderPantry();
+    }
+
+    /*************************************************************************
+     * 5. RENDER FUNCTIONS (HUD RINGS, COMBOS, DAILY PLATE, PANTRY)
+     *************************************************************************/
+    function renderAll() {
+      renderHUD();
+      renderCombos();
+      renderPlate();
+      renderPantry();
+    }
+
+    function renderHUD() {
+      let totalProtein = 0;
+      let totalCalories = 0;
+
+      state.plateItems.forEach(item => {
+        const food = getFoodById(item.foodId);
+        if (food) {
+          totalProtein += food.protein * item.multiplier;
+          totalCalories += food.calories * item.multiplier;
+        }
+        if (Array.isArray(item.addIns)) {
+          item.addIns.forEach(addin => {
+            totalProtein += Number(addin.protein) || 0;
+            totalCalories += Number(addin.calories) || 0;
+          });
+        }
+      });
+
+      totalProtein = Math.round(totalProtein * 10) / 10;
+      totalCalories = Math.round(totalCalories);
+
+      const pTarget = state.targets.protein || 140;
+      const cTarget = state.targets.calories || 2100;
+
+      // Update numbers
+      document.getElementById('protein-current').textContent = `${totalProtein}g`;
+      document.getElementById('protein-target-label').textContent = `/ ${pTarget}g`;
+
+      document.getElementById('calorie-current').textContent = `${totalCalories}`;
+      document.getElementById('calorie-target-label').textContent = `/ ${cTarget}`;
+
+      // Remaining indicators
+      const pDiff = Math.round((pTarget - totalProtein) * 10) / 10;
+      const pRemEl = document.getElementById('protein-remaining');
+      if (pDiff >= 0) {
+        pRemEl.textContent = `${pDiff}g left`;
+        pRemEl.className = 'font-mono text-xs font-medium text-emerald-300';
+      } else {
+        pRemEl.textContent = `+${Math.abs(pDiff)}g over`;
+        pRemEl.className = 'font-mono text-xs font-semibold text-emerald-400';
+      }
+
+      const cDiff = cTarget - totalCalories;
+      const cRemEl = document.getElementById('calorie-remaining');
+      if (cDiff >= 0) {
+        cRemEl.textContent = `${cDiff} kcal left`;
+        cRemEl.className = 'font-mono text-xs font-medium text-amber-300';
+      } else {
+        cRemEl.textContent = `+${Math.abs(cDiff)} kcal over`;
+        cRemEl.className = 'font-mono text-xs font-semibold text-rose-400';
+      }
+
+      // Animate SVG Rings (circumference = 2 * PI * 50 = 314.16)
+      const circumference = 314.16;
+      const pRatio = Math.min(totalProtein / pTarget, 1);
+      const cRatio = Math.min(totalCalories / cTarget, 1);
+
+      document.getElementById('protein-ring').style.strokeDashoffset = circumference * (1 - pRatio);
+      document.getElementById('calorie-ring').style.strokeDashoffset = circumference * (1 - cRatio);
+    }
+
+    function renderCombos() {
+      const container = document.getElementById('combos-strip');
+      const combos = getAllCombos();
+
+      container.innerHTML = combos.map(combo => {
+        let pSum = 0;
+        let cSum = 0;
+
+        if (combo.asSingleItem && combo.baseFoodId) {
+          const baseFood = getFoodById(combo.baseFoodId);
+          const mult = combo.baseMultiplier || 1;
+          if (baseFood) {
+            pSum += baseFood.protein * mult;
+            cSum += baseFood.calories * mult;
+          }
+          (combo.defaultAddIns || []).forEach(a => {
+            pSum += Number(a.protein) || 0;
+            cSum += Number(a.calories) || 0;
+          });
+        } else {
+          combo.items.forEach(entry => {
+            const f = getFoodById(entry.foodId);
+            if (f) {
+              pSum += f.protein * entry.multiplier;
+              cSum += f.calories * entry.multiplier;
+            }
+            (entry.addIns || []).forEach(a => {
+              pSum += Number(a.protein) || 0;
+              cSum += Number(a.calories) || 0;
+            });
+          });
+        }
+
+        return `
+          <button onclick="applyCombo('${combo.id}')" class="glass-card shrink-0 min-h-[58px] px-3.5 py-2.5 rounded-2xl flex items-center gap-3 hover:border-white/25 active:scale-95 transition-all text-left group">
+            <span class="text-2xl group-hover:scale-110 transition-transform">${combo.emoji}</span>
+            <div>
+              <div class="text-xs font-bold text-white leading-snug whitespace-nowrap">${escapeHtml(combo.name)}</div>
+              <div class="font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                <span class="text-emerald-400 font-semibold">${Math.round(pSum * 10) / 10}g P</span> · ${Math.round(cSum)} kcal
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPlate() {
+      const container = document.getElementById('plate-items-list');
+      const countBadge = document.getElementById('plate-count-badge');
+      const clearBtn = document.getElementById('btn-clear-plate');
+
+      countBadge.textContent = `${state.plateItems.length} ${state.plateItems.length === 1 ? 'item' : 'items'}`;
+
+      if (state.plateItems.length === 0) {
+        clearBtn.classList.add('hidden');
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-white/15 bg-white/[0.015] py-8 px-4 text-center flex flex-col items-center justify-center">
+            <div class="w-11 h-11 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-xl mb-2.5">⬇️</div>
+            <p class="text-xs sm:text-sm font-medium text-slate-300">Your plate is empty</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Tap a Quick Combo above or tap/drag whole foods below</p>
+          </div>
+        `;
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+
+      container.innerHTML = state.plateItems.map(item => {
+        const food = getFoodById(item.foodId);
+        if (!food) return '';
+
+        const displayName = item.customTitle || food.name;
+        const displayEmoji = item.customEmoji || food.emoji;
+        const addIns = Array.isArray(item.addIns) ? item.addIns : [];
+
+        const addInProtein = addIns.reduce((sum, a) => sum + (Number(a.protein) || 0), 0);
+        const addInCalories = addIns.reduce((sum, a) => sum + (Number(a.calories) || 0), 0);
+
+        const itemProtein = Math.round((food.protein * item.multiplier + addInProtein) * 10) / 10;
+        const itemCalories = Math.round(food.calories * item.multiplier + addInCalories);
+        const presets = [0.5, 1, 1.5, 2];
+
+        const addInsHtml = addIns.length > 0
+          ? `
+            <div class="pl-2 border-l-2 border-emerald-400/35 space-y-1.5 pt-0.5">
+              ${addIns.map(a => {
+                const aMult = Number(a.multiplier) || 1;
+                return `
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.035] border border-white/[0.07] px-2.5 py-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0 text-xs text-slate-200">
+                    <span class="text-sm shrink-0">${a.emoji || '✨'}</span>
+                    <span class="truncate font-medium">+ ${escapeHtml(a.name)}</span>
+                    <span class="font-mono text-[11px] font-semibold text-emerald-300 shrink-0">(${aMult}x)</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                    <div class="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 border border-white/[0.07]">
+                      ${[0.5, 1, 1.5, 2].map(m => `
+                        <button onclick="setAddinMultiplier('${item.uid}', '${a.id}', ${m})" class="min-w-[28px] min-h-[26px] px-1 rounded font-mono text-[10px] font-semibold transition-all ${aMult === m ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}">
+                          ${m}x
+                        </button>
+                      `).join('')}
+                    </div>
+                    <span class="font-mono text-[11px] text-slate-400 pl-1">
+                      <span class="text-emerald-400">+${Math.round((Number(a.protein) || 0) * 10) / 10}g</span> · +${Math.round(Number(a.calories) || 0)}
+                    </span>
+                    <button onclick="removeAddinFromPlateItem('${item.uid}', '${a.id}')" aria-label="Remove ${escapeHtml(a.name)}" class="min-w-[28px] min-h-[28px] rounded-lg bg-white/[0.05] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 flex items-center justify-center text-xs transition-colors">
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              `;
+              }).join('')}
+            </div>
+          `
+          : '';
+
+        return `
+          <div class="plate-item-enter rounded-2xl bg-white/[0.04] border border-white/[0.09] p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl shrink-0">${displayEmoji}</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-white truncate">${escapeHtml(displayName)}</div>
+                  <div class="text-[11px] text-slate-400 truncate">
+                    ${item.customTitle ? `Base: ${escapeHtml(food.name)}` : escapeHtml(food.serving)} × <span class="font-mono text-white font-semibold">${item.multiplier}x</span>
+                    ${addIns.length > 0 ? `<span class="text-emerald-400 font-medium"> · +${addIns.length} add-in${addIns.length > 1 ? 's' : ''}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="text-right font-mono">
+                  <div class="text-xs font-bold text-emerald-400">${itemProtein}g P</div>
+                  <div class="text-[11px] text-amber-300">${itemCalories} kcal</div>
+                </div>
+
+                <button onclick="removePlateItem('${item.uid}')" aria-label="Remove ${escapeHtml(displayName)}" class="min-w-[40px] min-h-[40px] rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 flex items-center justify-center transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            ${addInsHtml}
+
+            <!-- Portion Multiplier Chips, Steppers & '+ Add-in' Button -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-white/[0.06]">
+              <div class="flex items-center gap-1">
+                ${presets.map(p => `
+                  <button onclick="setItemMultiplier('${item.uid}', ${p})" class="min-h-[36px] px-2.5 rounded-lg font-mono text-[11px] font-semibold transition-all ${item.multiplier === p ? 'bg-emerald-500 text-slate-950 shadow-sm' : 'bg-white/[0.05] text-slate-300 hover:bg-white/10'}">
+                    ${p}x
+                  </button>
+                `).join('')}
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button onclick="openAddinModal('${item.uid}')" class="min-h-[36px] px-3 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 flex items-center gap-1 active:scale-95 transition-all">
+                  <span>+ Add-in</span>
+                </button>
+
+                <button onclick="setItemMultiplier('${item.uid}', ${item.multiplier - 0.5})" aria-label="Decrease portion" class="min-w-[36px] min-h-[36px] rounded-lg bg-white/[0.06] hover:bg-white/15 font-mono text-xs font-bold text-slate-200 active:scale-95">
+                  -0.5
+                </button>
+                <button onclick="setItemMultiplier('${item.uid}', ${item.multiplier + 0.5})" aria-label="Increase portion" class="min-w-[36px] min-h-[36px] rounded-lg bg-white/[0.06] hover:bg-white/15 font-mono text-xs font-bold text-slate-200 active:scale-95">
+                  +0.5
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPantry() {
+      const grid = document.getElementById('pantry-grid');
+      const customIds = new Set(state.customFoods.map(cf => cf.id));
+      const foods = getAllFoods().filter(f =>
+        state.activeCategory === 'All' ? true : f.category === state.activeCategory
+      );
+
+      grid.innerHTML = foods.map(food => {
+        const isCustom = customIds.has(food.id);
+        return `
+        <div
+          draggable="true"
+          data-food-id="${food.id}"
+          class="food-tile glass-card rounded-2xl p-3.5 flex flex-col justify-between min-h-[116px] cursor-pointer select-none hover:border-white/25 transition-all relative group"
+        >
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-2xl sm:text-3xl group-hover:scale-110 transition-transform pointer-events-none">${food.emoji}</span>
+            <div class="flex items-center gap-1.5">
+              ${isCustom ? `
+                <button
+                  type="button"
+                  onclick="deleteCustomFood('${food.id}', event)"
+                  aria-label="Delete ${escapeHtml(food.name)} from pantry"
+                  title="Delete from pantry"
+                  class="delete-pantry-btn w-7 h-7 rounded-full bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-400/25 flex items-center justify-center text-xs font-bold transition-colors z-10"
+                >✕</button>
+              ` : ''}
+              <span class="w-7 h-7 rounded-full bg-white/[0.06] group-hover:bg-emerald-500 group-hover:text-slate-950 text-slate-300 flex items-center justify-center text-sm font-bold transition-colors pointer-events-none">+</span>
+            </div>
+          </div>
+
+          <div class="mt-2.5 pointer-events-none">
+            <div class="text-xs sm:text-sm font-bold text-white leading-tight truncate">${escapeHtml(food.name)}</div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(food.serving)}</div>
+            <div class="font-mono text-[11px] mt-1.5 flex items-center justify-between">
+              <span class="text-emerald-400 font-semibold">${food.protein}g P</span>
+              <span class="text-amber-300/90">${food.calories} kcal</span>
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+
+      attachTileInteractions();
+    }
+
+    /*************************************************************************
+     * 6. DUAL INTERACTION: TAP-TO-ADD + DESKTOP & MOBILE DRAG-TO-PLATE
+     *************************************************************************/
+    function attachTileInteractions() {
+      const plateZone = document.getElementById('daily-plate-zone');
+      const ghost = document.getElementById('drag-ghost');
+      const ghostEmoji = document.getElementById('drag-ghost-emoji');
+      const ghostName = document.getElementById('drag-ghost-name');
+      const ghostMacros = document.getElementById('drag-ghost-macros');
+
+      document.querySelectorAll('.food-tile').forEach(tile => {
+        const foodId = tile.getAttribute('data-food-id');
+        const food = getFoodById(foodId);
+        if (!food) return;
+
+        // Desktop HTML5 Drag & Drop
+        tile.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', foodId);
+          e.dataTransfer.effectAllowed = 'copy';
+          tile.classList.add('opacity-50');
+        });
+
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('opacity-50');
+          plateZone.classList.remove('drop-zone-active');
+        });
+
+        // Mobile Touch Drag & Tap Handling
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let isDraggingTouch = false;
+
+        tile.addEventListener('touchstart', (e) => {
+          if (e.target.closest('.delete-pantry-btn')) return;
+          if (e.touches.length !== 1) return;
+          const touch = e.touches[0];
+          touchStartX = touch.clientX;
+          touchStartY = touch.clientY;
+          isDraggingTouch = false;
+        }, { passive: true });
+
+        tile.addEventListener('touchmove', (e) => {
+          if (e.touches.length !== 1) return;
+          const touch = e.touches[0];
+          const dx = touch.clientX - touchStartX;
+          const dy = touch.clientY - touchStartY;
+
+          // Initiate drag if moved significantly upward/toward plate
+          if (!isDraggingTouch && Math.hypot(dx, dy) > 14 && Math.abs(dy) >= Math.abs(dx) * 0.65) {
+            isDraggingTouch = true;
+            ghostEmoji.textContent = food.emoji;
+            ghostName.textContent = food.name;
+            ghostMacros.textContent = `${food.protein}g P · ${food.calories} kcal`;
+            ghost.style.display = 'flex';
+            tile.classList.add('opacity-50');
+          }
+
+          if (isDraggingTouch) {
+            e.preventDefault(); // Prevent page scrolling while dragging tile
+            ghost.style.left = `${touch.clientX}px`;
+            ghost.style.top = `${touch.clientY - 28}px`;
+
+            const plateRect = plateZone.getBoundingClientRect();
+            const isOverPlate =
+              touch.clientX >= plateRect.left &&
+              touch.clientX <= plateRect.right &&
+              touch.clientY >= plateRect.top &&
+              touch.clientY <= plateRect.bottom;
+
+            plateZone.classList.toggle('drop-zone-active', isOverPlate);
+          }
+        }, { passive: false });
+
+        tile.addEventListener('touchend', (e) => {
+          if (isDraggingTouch) {
+            const touch = e.changedTouches[0];
+            const plateRect = plateZone.getBoundingClientRect();
+            const isOverPlate =
+              touch.clientX >= plateRect.left &&
+              touch.clientX <= plateRect.right &&
+              touch.clientY >= plateRect.top &&
+              touch.clientY <= plateRect.bottom;
+
+            ghost.style.display = 'none';
+            tile.classList.remove('opacity-50');
+            plateZone.classList.remove('drop-zone-active');
+            isDraggingTouch = false;
+
+            if (isOverPlate) {
+              triggerTileBounce(tile);
+              addFoodToPlate(foodId, 1);
+            }
+          }
+        });
+
+        // Click / Tap Handler (fires cleanly when not dragged)
+        tile.addEventListener('click', (e) => {
+          if (e.target.closest('.delete-pantry-btn')) return;
+          if (isDraggingTouch) return;
+          triggerTileBounce(tile);
+          addFoodToPlate(foodId, 1);
+        });
+      });
+
+      // Drop Zone Desktop Listeners (bind once)
+      if (!plateZone.dataset.dropBound) {
+        plateZone.dataset.dropBound = 'true';
+
+        plateZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          plateZone.classList.add('drop-zone-active');
+        });
+
+        plateZone.addEventListener('dragleave', (e) => {
+          if (!plateZone.contains(e.relatedTarget)) {
+            plateZone.classList.remove('drop-zone-active');
+          }
+        });
+
+        plateZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          plateZone.classList.remove('drop-zone-active');
+          const foodId = e.dataTransfer.getData('text/plain');
+          if (foodId) {
+            addFoodToPlate(foodId, 1);
+          }
+        });
+      }
+    }
+
+    function triggerTileBounce(el) {
+      el.classList.remove('tile-pop');
+      void el.offsetWidth; // Force reflow
+      el.classList.add('tile-pop');
+    }
+
+    /*************************************************************************
+     * 7. MODALS & CUSTOM CREATION HANDLERS
+     *************************************************************************/
+    function openModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openGoalModal() {
+      document.getElementById('input-protein-goal').value = state.targets.protein;
+      document.getElementById('input-calorie-goal').value = state.targets.calories;
+      openModal('goal-modal');
+    }
+
+    function applyPresetGoal(protein, calories) {
+      document.getElementById('input-protein-goal').value = protein;
+      document.getElementById('input-calorie-goal').value = calories;
+    }
+
+    function saveGoals(e) {
+      e.preventDefault();
+      const protein = parseInt(document.getElementById('input-protein-goal').value, 10);
+      const calories = parseInt(document.getElementById('input-calorie-goal').value, 10);
+
+      if (protein > 0 && calories > 0) {
+        state.targets = { protein, calories };
+        localStorage.setItem(STORAGE_KEYS.TARGETS, JSON.stringify(state.targets));
+        renderHUD();
+        closeModal('goal-modal');
+        showToast('🎯', `Targets updated: ${protein}g P · ${calories} kcal`);
+      }
+    }
+
+    function openCustomFoodModal() {
+      document.getElementById('custom-food-form').reset();
+      document.getElementById('cf-emoji').value = '🥗';
+      openModal('custom-food-modal');
+    }
+
+    function addCustomFood(e) {
+      e.preventDefault();
+      const emoji = document.getElementById('cf-emoji').value.trim() || '🥗';
+      const name = document.getElementById('cf-name').value.trim();
+      const serving = document.getElementById('cf-serving').value.trim();
+      const category = document.getElementById('cf-category').value;
+      const protein = parseFloat(document.getElementById('cf-protein').value);
+      const calories = parseInt(document.getElementById('cf-calories').value, 10);
+
+      if (!name || !serving || isNaN(protein) || isNaN(calories)) return;
+
+      const newFood = {
+        id: 'custom_' + Date.now(),
+        name,
+        emoji,
+        serving,
+        category,
+        protein,
+        calories
+      };
+
+      state.customFoods.unshift(newFood);
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_FOODS, JSON.stringify(state.customFoods));
+
+      closeModal('custom-food-modal');
+      setCategory('All');
+      showToast(emoji, `Added "${name}" to Pantry`);
+    }
+
+    function deleteCustomFood(foodId, event) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+
+      const targetFood = state.customFoods.find(f => f.id === foodId);
+      if (!targetFood) return;
+
+      state.customFoods = state.customFoods.filter(f => f.id !== foodId);
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_FOODS, JSON.stringify(state.customFoods));
+
+      renderPantry();
+      if (!document.getElementById('addin-pantry-panel').classList.contains('hidden')) {
+        renderAddinPantryList();
+      }
+      showToast('🗑️', `Removed "${targetFood.name}" from Pantry`);
+    }
+
+    function openSaveComboModal() {
+      if (state.plateItems.length === 0) {
+        showToast('🍽️', 'Add foods to your Daily Plate first');
+        return;
+      }
+
+      document.getElementById('save-combo-form').reset();
+      document.getElementById('combo-emoji').value = '⚡';
+
+      const summaryEl = document.getElementById('combo-preview-summary');
+      const lines = state.plateItems.map(item => {
+        const f = getFoodById(item.foodId);
+        if (!f) return '';
+        const title = item.customTitle || f.name;
+        const icon = item.customEmoji || f.emoji;
+        const addInNote = item.addIns && item.addIns.length > 0
+          ? ` (+ ${item.addIns.map(a => a.name).join(', ')})`
+          : '';
+        return `• ${icon} ${escapeHtml(title)} (${item.multiplier}x)${escapeHtml(addInNote)}`;
+      }).filter(Boolean);
+
+      summaryEl.innerHTML = `<div class="font-semibold text-white mb-1">Includes:</div>` + lines.join('<br/>');
+      openModal('save-combo-modal');
+    }
+
+    function savePlateAsCombo(e) {
+      e.preventDefault();
+      if (state.plateItems.length === 0) return;
+
+      const emoji = document.getElementById('combo-emoji').value.trim() || '⚡';
+      const name = document.getElementById('combo-name').value.trim();
+      if (!name) return;
+
+      const newCombo = {
+        id: 'combo_custom_' + Date.now(),
+        name,
+        emoji,
+        items: state.plateItems.map(i => ({
+          foodId: i.foodId,
+          multiplier: i.multiplier,
+          customTitle: i.customTitle || null,
+          customEmoji: i.customEmoji || null,
+          addIns: Array.isArray(i.addIns) ? i.addIns.map(a => ({ ...a })) : []
+        }))
+      };
+
+      state.customCombos.unshift(newCombo);
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_COMBOS, JSON.stringify(state.customCombos));
+
+      renderCombos();
+      closeModal('save-combo-modal');
+      showToast(emoji, `Saved Quick Combo "${name}"`);
+    }
+
+    function openCreateComboModal() {
+      document.getElementById('create-combo-form').reset();
+      document.getElementById('new-combo-emoji').value = '🥤';
+      state.draftComboItems = [];
+      renderCreateComboModalState();
+      openModal('create-combo-modal');
+    }
+
+    function addFoodToDraftCombo(foodId) {
+      const food = getFoodById(foodId);
+      if (!food) return;
+
+      const existing = state.draftComboItems.find(d => d.foodId === foodId);
+      if (existing) {
+        existing.multiplier = Math.round((existing.multiplier + 0.5) * 10) / 10;
+      } else {
+        state.draftComboItems.push({ foodId, multiplier: 1 });
+      }
+      renderCreateComboModalState();
+    }
+
+    function updateDraftComboMultiplier(foodId, newMult) {
+      if (newMult <= 0) {
+        state.draftComboItems = state.draftComboItems.filter(d => d.foodId !== foodId);
+      } else {
+        const target = state.draftComboItems.find(d => d.foodId === foodId);
+        if (target) target.multiplier = Math.round(newMult * 10) / 10;
+      }
+      renderCreateComboModalState();
+    }
+
+    function renderCreateComboModalState() {
+      const selectedList = document.getElementById('new-combo-selected-list');
+      const totalsEl = document.getElementById('new-combo-totals');
+      const pantryList = document.getElementById('new-combo-pantry-list');
+
+      let totalP = 0;
+      let totalC = 0;
+
+      if (state.draftComboItems.length === 0) {
+        selectedList.innerHTML = `<p class="text-xs text-slate-500 text-center py-2">Tap foods below to add them to this combo</p>`;
+      } else {
+        selectedList.innerHTML = state.draftComboItems.map(entry => {
+          const f = getFoodById(entry.foodId);
+          if (!f) return '';
+          const p = Math.round(f.protein * entry.multiplier * 10) / 10;
+          const c = Math.round(f.calories * entry.multiplier);
+          totalP += p;
+          totalC += c;
+          return `
+            <div class="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] border border-white/10 px-2.5 py-1.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base shrink-0">${f.emoji}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">${escapeHtml(f.name)}</div>
+                  <div class="font-mono text-[10px] text-slate-400">${p}g P · ${c} kcal</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="updateDraftComboMultiplier('${f.id}', ${entry.multiplier - 0.5})" class="min-w-[30px] min-h-[30px] rounded-lg bg-white/[0.07] hover:bg-white/15 font-mono text-xs font-bold text-slate-200">-</button>
+                <span class="font-mono text-xs font-semibold text-emerald-300 px-1">${entry.multiplier}x</span>
+                <button type="button" onclick="updateDraftComboMultiplier('${f.id}', ${entry.multiplier + 0.5})" class="min-w-[30px] min-h-[30px] rounded-lg bg-white/[0.07] hover:bg-white/15 font-mono text-xs font-bold text-slate-200">+</button>
+                <button type="button" onclick="updateDraftComboMultiplier('${f.id}', 0)" aria-label="Remove ${escapeHtml(f.name)}" class="min-w-[28px] min-h-[28px] rounded-lg text-slate-400 hover:text-rose-300 font-bold text-xs">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      totalsEl.textContent = `${Math.round(totalP * 10) / 10}g P · ${Math.round(totalC)} kcal`;
+
+      pantryList.innerHTML = getAllFoods().map(f => `
+        <button type="button" onclick="addFoodToDraftCombo('${f.id}')" class="min-h-[44px] px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-all">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-lg shrink-0">${f.emoji}</span>
+            <span class="text-xs font-semibold text-white truncate">${escapeHtml(f.name)}</span>
+          </div>
+          <span class="font-mono text-[11px] text-emerald-400 shrink-0">+${f.protein}g P · ${f.calories} kcal</span>
+        </button>
+      `).join('');
+    }
+
+    function createCustomCombo(e) {
+      e.preventDefault();
+      if (state.draftComboItems.length === 0) {
+        showToast('🧺', 'Choose at least one food for your combo');
+        return;
+      }
+
+      const emoji = document.getElementById('new-combo-emoji').value.trim() || '🥤';
+      const name = document.getElementById('new-combo-name').value.trim();
+      if (!name) return;
+
+      const newCombo = {
+        id: 'combo_custom_' + Date.now(),
+        name,
+        emoji,
+        items: state.draftComboItems.map(d => ({
+          foodId: d.foodId,
+          multiplier: d.multiplier
+        }))
+      };
+
+      state.customCombos.unshift(newCombo);
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_COMBOS, JSON.stringify(state.customCombos));
+
+      state.draftComboItems = [];
+      renderCombos();
+      closeModal('create-combo-modal');
+      showToast(emoji, `Created Quick Combo "${name}"`);
+    }
+
+    /*************************************************************************
+     * 7B. CUSTOMIZE / ADD-IN MODAL HANDLERS FOR SPECIFIC PLATE ITEMS
+     *************************************************************************/
+    function openAddinModal(uid) {
+      const item = state.plateItems.find(i => i.uid === uid);
+      if (!item) return;
+
+      const food = getFoodById(item.foodId);
+      if (!food) return;
+
+      state.activeAddinTargetUid = uid;
+      document.getElementById('addin-target-emoji').textContent = item.customEmoji || food.emoji;
+      document.getElementById('addin-target-title').textContent = item.customTitle || food.name;
+
+      document.getElementById('addin-custom-form').reset();
+      document.getElementById('addin-save-pantry').checked = false;
+
+      switchAddinTab('custom');
+      setAddinPantryMult(1);
+      renderAddinModalState();
+      openModal('addin-modal');
+    }
+
+    function switchAddinTab(tab) {
+      const customForm = document.getElementById('addin-custom-form');
+      const pantryPanel = document.getElementById('addin-pantry-panel');
+      const tabCustom = document.getElementById('tab-addin-custom');
+      const tabPantry = document.getElementById('tab-addin-pantry');
+
+      if (tab === 'custom') {
+        customForm.classList.remove('hidden');
+        pantryPanel.classList.add('hidden');
+        tabCustom.className = 'min-h-[42px] rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 shadow-sm transition-all';
+        tabPantry.className = 'min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition-all';
+      } else {
+        customForm.classList.add('hidden');
+        pantryPanel.classList.remove('hidden');
+        tabPantry.className = 'min-h-[42px] rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 shadow-sm transition-all';
+        tabCustom.className = 'min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition-all';
+        renderAddinPantryList();
+      }
+    }
+
+    function setAddinPantryMult(mult) {
+      state.addinPantryMultiplier = mult;
+      const multMap = [
+        { val: 0.5, id: 'pantry-pick-mult-05' },
+        { val: 1, id: 'pantry-pick-mult-1' },
+        { val: 1.5, id: 'pantry-pick-mult-15' },
+        { val: 2, id: 'pantry-pick-mult-2' }
+      ];
+
+      multMap.forEach(({ val, id }) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        if (mult === val) {
+          btn.className = 'min-h-[34px] px-2 rounded-lg font-mono text-xs font-bold bg-emerald-500 text-slate-950 transition-all';
+        } else {
+          btn.className = 'min-h-[34px] px-2 rounded-lg font-mono text-xs font-semibold text-slate-300 hover:text-white transition-all';
+        }
+      });
+      renderAddinPantryList();
+    }
+
+    function renderAddinModalState() {
+      const item = state.plateItems.find(i => i.uid === state.activeAddinTargetUid);
+      const section = document.getElementById('addin-existing-section');
+      const list = document.getElementById('addin-existing-list');
+
+      if (!item || !item.addIns || item.addIns.length === 0) {
+        section.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+
+      section.classList.remove('hidden');
+      list.innerHTML = item.addIns.map(a => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-slate-200">
+          <span>${a.emoji || '✨'}</span>
+          <span class="font-medium">${escapeHtml(a.name)}</span>
+          <span class="font-mono text-[11px] text-emerald-300 font-semibold">${Number(a.multiplier) || 1}x</span>
+          <span class="font-mono text-[11px] text-emerald-400">(${a.protein}g P · ${a.calories} kcal)</span>
+          <button type="button" onclick="removeAddinFromPlateItem('${item.uid}', '${a.id}', true)" class="ml-1 text-slate-400 hover:text-rose-300 font-bold">✕</button>
+        </span>
+      `).join('');
+    }
+
+    function renderAddinPantryList() {
+      const list = document.getElementById('addin-pantry-list');
+      const mult = state.addinPantryMultiplier || 1;
+      const foods = getAllFoods();
+
+      list.innerHTML = foods.map(f => {
+        const pVal = Math.round(f.protein * mult * 10) / 10;
+        const cVal = Math.round(f.calories * mult);
+        return `
+          <button type="button" onclick="addPantryFoodAsAddin('${f.id}')" class="min-h-[48px] px-3 py-2 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-all">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl shrink-0">${f.emoji}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(f.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(f.serving)} × ${mult}x</div>
+              </div>
+            </div>
+            <div class="font-mono text-[11px] text-right shrink-0">
+              <div class="text-emerald-400 font-semibold">+${pVal}g P</div>
+              <div class="text-amber-300">+${cVal} kcal</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function submitCustomAddin(e) {
+      e.preventDefault();
+      const item = state.plateItems.find(i => i.uid === state.activeAddinTargetUid);
+      if (!item) return;
+
+      const name = document.getElementById('addin-name').value.trim();
+      const protein = parseFloat(document.getElementById('addin-protein').value);
+      const calories = parseInt(document.getElementById('addin-calories').value, 10);
+      const saveToPantry = document.getElementById('addin-save-pantry').checked;
+
+      if (!name || isNaN(protein) || isNaN(calories)) return;
+
+      if (!Array.isArray(item.addIns)) item.addIns = [];
+      item.addIns.push({
+        id: 'addin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        emoji: '✨',
+        multiplier: 1,
+        baseProtein: protein,
+        baseCalories: calories,
+        protein,
+        calories
+      });
+
+      if (saveToPantry) {
+        const newFood = {
+          id: 'custom_' + Date.now(),
+          name,
+          emoji: '✨',
+          serving: '1 add-in serving',
+          category: protein >= 10 ? 'Protein' : 'Fats/Fruit',
+          protein,
+          calories
+        };
+        state.customFoods.unshift(newFood);
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_FOODS, JSON.stringify(state.customFoods));
+        renderPantry();
+      }
+
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+      renderAddinModalState();
+
+      document.getElementById('addin-custom-form').reset();
+      showToast('✨', `Added "${name}" (+${protein}g P · +${calories} kcal)`);
+    }
+
+    function addPantryFoodAsAddin(foodId) {
+      const item = state.plateItems.find(i => i.uid === state.activeAddinTargetUid);
+      const food = getFoodById(foodId);
+      if (!item || !food) return;
+
+      const mult = state.addinPantryMultiplier || 1;
+      const protein = Math.round(food.protein * mult * 10) / 10;
+      const calories = Math.round(food.calories * mult);
+
+      if (!Array.isArray(item.addIns)) item.addIns = [];
+      const existingAddin = item.addIns.find(a => a.foodId === foodId);
+
+      if (existingAddin) {
+        const updatedMult = Math.round(((Number(existingAddin.multiplier) || 1) + mult) * 10) / 10;
+        existingAddin.multiplier = updatedMult;
+        existingAddin.baseProtein = food.protein;
+        existingAddin.baseCalories = food.calories;
+        existingAddin.protein = Math.round(food.protein * updatedMult * 10) / 10;
+        existingAddin.calories = Math.round(food.calories * updatedMult);
+      } else {
+        item.addIns.push({
+          id: 'addin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          foodId: food.id,
+          name: food.name,
+          emoji: food.emoji,
+          multiplier: mult,
+          baseProtein: food.protein,
+          baseCalories: food.calories,
+          protein,
+          calories
+        });
+      }
+
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+      renderAddinModalState();
+      showToast(food.emoji, `Mixed in ${food.name} (${mult}x)`);
+    }
+
+    function setAddinMultiplier(uid, addinId, newMult) {
+      const item = state.plateItems.find(i => i.uid === uid);
+      if (!item || !Array.isArray(item.addIns)) return;
+
+      if (newMult <= 0) {
+        removeAddinFromPlateItem(uid, addinId);
+        return;
+      }
+
+      const addin = item.addIns.find(a => a.id === addinId);
+      if (!addin) return;
+
+      const prevMult = Number(addin.multiplier) || 1;
+      const baseP = addin.baseProtein !== undefined ? Number(addin.baseProtein) : (Number(addin.protein) || 0) / prevMult;
+      const baseC = addin.baseCalories !== undefined ? Number(addin.baseCalories) : (Number(addin.calories) || 0) / prevMult;
+
+      addin.multiplier = Math.round(newMult * 10) / 10;
+      addin.baseProtein = baseP;
+      addin.baseCalories = baseC;
+      addin.protein = Math.round(baseP * addin.multiplier * 10) / 10;
+      addin.calories = Math.round(baseC * addin.multiplier);
+
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+    }
+
+    function removeAddinFromPlateItem(uid, addinId, keepModalOpen = false) {
+      const item = state.plateItems.find(i => i.uid === uid);
+      if (!item || !Array.isArray(item.addIns)) return;
+
+      item.addIns = item.addIns.filter(a => a.id !== addinId);
+      savePlateForActiveDate();
+      renderHUD();
+      renderPlate();
+
+      if (keepModalOpen) {
+        renderAddinModalState();
+      }
+    }
+
+    /*************************************************************************
+     * 8. UTILITIES (TOAST & XSS ESCAPING)
+     *************************************************************************/
+    const ICON_CATALOG = [
+      { symbol: '🥗', keywords: 'salad greens bowl healthy meal' },
+      { symbol: '🥣', keywords: 'bowl yogurt cereal oatmeal oats' },
+      { symbol: '🥤', keywords: 'shake smoothie cup drink protein' },
+      { symbol: '💪', keywords: 'workout gym muscle strength lift post' },
+      { symbol: '🍳', keywords: 'egg breakfast pan fried' },
+      { symbol: '🥚', keywords: 'egg whole protein' },
+      { symbol: '🌾', keywords: 'oats oatmeal grain wheat carbs' },
+      { symbol: '🍞', keywords: 'bread toast slice loaf carbs' },
+      { symbol: '🫐', keywords: 'blueberry berries fruit antioxidant' },
+      { symbol: '🍌', keywords: 'banana fruit potassium carbs' },
+      { symbol: '🥑', keywords: 'avocado fat green toast' },
+      { symbol: '🐟', keywords: 'salmon fish protein omega' },
+      { symbol: '🍗', keywords: 'chicken poultry drumstick protein' },
+      { symbol: '🥩', keywords: 'steak beef meat protein' },
+      { symbol: '🧀', keywords: 'cheese dairy protein' },
+      { symbol: '🥛', keywords: 'milk dairy cup protein' },
+      { symbol: '🍯', keywords: 'honey sweet syrup' },
+      { symbol: '🥜', keywords: 'peanut nuts butter snack' },
+      { symbol: '🌰', keywords: 'nut snack almond chestnut' },
+      { symbol: '🍎', keywords: 'apple fruit red snack' },
+      { symbol: '🍏', keywords: 'green apple fruit' },
+      { symbol: '🍓', keywords: 'strawberry berry fruit' },
+      { symbol: '🍊', keywords: 'orange citrus fruit' },
+      { symbol: '🍍', keywords: 'pineapple tropical fruit' },
+      { symbol: '🥕', keywords: 'carrot veggie vegetable' },
+      { symbol: '🥦', keywords: 'broccoli green veggie vegetable' },
+      { symbol: '🍠', keywords: 'sweet potato yam carbs' },
+      { symbol: '🍚', keywords: 'rice bowl carbs white' },
+      { symbol: '⚡', keywords: 'quick combo energy lightning fast' },
+      { symbol: '🔥', keywords: 'fire burn calories hot' },
+      { symbol: '✨', keywords: 'sparkle custom mix addin' },
+      { symbol: '☕', keywords: 'coffee caffeine morning drink' },
+      { symbol: '🍵', keywords: 'tea matcha green drink' },
+      { symbol: '🍫', keywords: 'chocolate sweet cocoa' },
+      { symbol: '🥞', keywords: 'pancake breakfast stack' },
+      { symbol: '🧇', keywords: 'waffle breakfast' }
+    ];
+
+    let activeIconInputId = null;
+
+    function openIconPickerForInput(inputEl) {
+      if (!inputEl) return;
+      activeIconInputId = inputEl.id;
+
+      const popover = document.getElementById('icon-picker-popover');
+      const searchInput = document.getElementById('icon-search-input');
+      searchInput.value = '';
+      renderIconPickerGrid();
+
+      popover.style.display = 'flex';
+
+      const rect = inputEl.getBoundingClientRect();
+      const popRect = popover.getBoundingClientRect();
+      const pad = 12;
+
+      let left = rect.left;
+      if (left + popRect.width > window.innerWidth - pad) {
+        left = window.innerWidth - popRect.width - pad;
+      }
+      if (left < pad) left = pad;
+
+      let top = rect.bottom + 6;
+      if (top + popRect.height > window.innerHeight - pad) {
+        top = Math.max(pad, rect.top - popRect.height - 6);
+      }
+
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+
+      setTimeout(() => searchInput.focus(), 10);
+    }
+
+    function closeIconPicker() {
+      const popover = document.getElementById('icon-picker-popover');
+      popover.style.display = 'none';
+      activeIconInputId = null;
+    }
+
+    function selectPickedIcon(symbol) {
+      if (activeIconInputId) {
+        const targetInput = document.getElementById(activeIconInputId);
+        if (targetInput) {
+          targetInput.value = symbol;
+          targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      closeIconPicker();
+    }
+
+    function renderIconPickerGrid() {
+      const grid = document.getElementById('icon-picker-grid');
+      const query = (document.getElementById('icon-search-input').value || '').trim().toLowerCase();
+
+      const matches = ICON_CATALOG.filter(entry => {
+        if (!query) return true;
+        return entry.symbol.includes(query) || entry.keywords.toLowerCase().includes(query);
+      });
+
+      if (matches.length === 0) {
+        grid.innerHTML = `<div class="col-span-6 py-4 text-center text-[11px] text-slate-400">No matching symbol</div>`;
+        return;
+      }
+
+      grid.innerHTML = matches.map(entry => `
+        <button
+          type="button"
+          onclick="selectPickedIcon('${entry.symbol}')"
+          title="${escapeHtml(entry.keywords)}"
+          class="h-9 rounded-lg bg-white/[0.04] hover:bg-emerald-500/25 border border-white/[0.07] hover:border-emerald-400/50 flex items-center justify-center text-lg active:scale-90 transition-all"
+        >
+          ${entry.symbol}
+        </button>
+      `).join('');
+    }
+
+    ['cf-emoji', 'combo-emoji', 'new-combo-emoji'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.readOnly = true;
+        el.classList.add('cursor-pointer');
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openIconPickerForInput(el);
+        });
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const popover = document.getElementById('icon-picker-popover');
+      if (!popover || popover.style.display === 'none') return;
+      const isIconInput = e.target.id && ['cf-emoji', 'combo-emoji', 'new-combo-emoji'].includes(e.target.id);
+      if (!popover.contains(e.target) && !isIconInput) {
+        closeIconPicker();
+      }
+    });
+
+    let toastTimer = null;
+    function showToast(icon, message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-msg').textContent = message;
+
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2100);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Close modals when tapping backdrop
+    ['goal-modal', 'custom-food-modal', 'save-combo-modal', 'create-combo-modal', 'addin-modal'].forEach(modalId => {
+      document.getElementById(modalId).addEventListener('click', (e) => {
+        if (e.target.id === modalId) closeModal(modalId);
+      });
+    });
+
+    function scrollCombos(delta) {
+      const strip = document.getElementById('combos-strip');
+      if (strip) {
+        strip.scrollBy({ left: delta, behavior: 'smooth' });
+      }
+    }
+
+    function initCombosHorizontalScroll() {
+      const strip = document.getElementById('combos-strip');
+      if (!strip) return;
+
+      // Convert vertical mouse wheel into horizontal scroll when hovering over Quick Combos
+      strip.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          strip.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+
+      // Support mouse click-and-drag scrolling on desktop without triggering combo tap
+      let isDown = false;
+      let startX = 0;
+      let scrollStart = 0;
+      let moved = false;
+
+      strip.addEventListener('mousedown', (e) => {
+        isDown = true;
+        moved = false;
+        startX = e.pageX - strip.offsetLeft;
+        scrollStart = strip.scrollLeft;
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDown = false;
+      });
+
+      strip.addEventListener('mousemove', (e) => {
+        if (!isDown) return;
+        const x = e.pageX - strip.offsetLeft;
+        const walk = x - startX;
+        if (Math.abs(walk) > 6) {
+          moved = true;
+          e.preventDefault();
+          strip.scrollLeft = scrollStart - walk;
+        }
+      });
+
+      strip.addEventListener('click', (e) => {
+        if (moved) {
+          e.stopPropagation();
+          e.preventDefault();
+          moved = false;
+        }
+      }, true);
+    }
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      renderAll();
+      initCombosHorizontalScroll();
+    });
+  </script>
+</body>
+</html>
